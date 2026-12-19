@@ -1,0 +1,20 @@
+name: CI
+
+on:
+  push:
+    branches: [main, 10yihang/ci-self-hosted-mac]
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  check-toolchain:
+    runs-on: [self-hosted, macOS, ARM64, macair]
+    timeout-minutes: 5
+    steps:
+      - name: 检查 macOS、Xcode 和 Swift
+        run: |
+          sw_vers
+          uname -m
+          xcodebuild -version
+          swift --version

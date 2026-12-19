@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main, 10yihang/ci-self-hosted-mac]
+    branches: [main]
   workflow_dispatch:
 
 permissions: {}
@@ -16,13 +16,5 @@ jobs:
         run: |
           sw_vers
           uname -m
-          if [[ $(xcode-select -p) == /Library/Developer/CommandLineTools ]]; then
-            for app in /Applications/Xcode.app /Applications/Xcode*.app; do
-              if [[ -x "$app/Contents/Developer/usr/bin/xcodebuild" ]]; then
-                export DEVELOPER_DIR="$app/Contents/Developer"
-                break
-              fi
-            done
-          fi
           xcodebuild -version
           swift --version

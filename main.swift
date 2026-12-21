@@ -107,7 +107,7 @@ final class Clipic: NSObject, NSApplicationDelegate, NSWindowDelegate {
         }
         settings = window
         refreshSettings()
-        window.makeKeyAndOrderFront(nil)
+        window.present()
     }
 
     private func refreshSettings() {

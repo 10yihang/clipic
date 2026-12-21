@@ -20,6 +20,8 @@
 
 发布时用 `CLIPIC_UPDATE_FEED_URL=https://example.com/updates.json make release-build` 把实际 HTTPS 更新地址写入独立的 `.build/release/Clipic.app`，不改开发构建或源码里的 `Info.plist`。发布 JSON 示例：`{"version":"0.2.0","releaseURL":"https://example.com/releases/0.2.0"}`。先确认发布页和安装包可用，再更新 JSON。`version` 与应用的 `CFBundleShortVersionString` 使用相同的三段数字格式。菜单栏的「检查更新…」只在用户点击时请求该地址，发现新版后可打开发布页手动安装。未设置地址的开发构建不会继承上一次构建的发布地址，也不会联网。
 
+GitHub Apple Silicon 预览包用 `CLIPIC_UPDATE_FEED_URL='https://api.github.com/repos/10yihang/clipic/releases?per_page=10' make release-build`。应用按版本号比较最近十个发行条目，只提示已发布且带有 `Clipic-<版本>-macos-arm64.zip` 的版本；GitHub 的 `/releases/latest` 只用于正式版，不可当预览版地址。
+
 ## 评审清单
 
 1. 是否存在用户可观察的行为回退、误粘贴、数据丢失或隐私越界？

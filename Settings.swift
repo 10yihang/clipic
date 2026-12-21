@@ -29,7 +29,7 @@ final class SettingsWindow: NSPanel {
         isReleasedWhenClosed = false
         animationBehavior = .none
         hidesOnDeactivate = false
-        collectionBehavior = [.moveToActiveSpace]
+        collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary]
 
         let content: NSView
         if #available(macOS 26.0, *) {
@@ -203,12 +203,20 @@ final class SettingsWindow: NSPanel {
         apply(key, to: editing)
         return true
     }
+    func present() {
+        level = .floating
+        orderFrontRegardless()
+        makeKeyAndOrderFront(nil)
+    }
+
     override func resignKey() {
         if editing != nil { finishRecording() }
         super.resignKey()
+        if attachedSheet == nil { level = .normal }
     }
     override func close() {
         finishRecording()
+        level = .normal
         super.close()
     }
     override func sendEvent(_ event: NSEvent) {

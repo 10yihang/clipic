@@ -86,7 +86,18 @@ private func checkSurface() {
     }
     precondition(missing == .unconfigured && invalid == .invalidConfiguration && current == .noUpdate && failed == .failed)
     precondition(newer == .available(version: "0.2.0", page: URL(string: "https://example.com/releases")!))
-    print("通过：合成发布信息的无渠道、配置无效、新版本、无更新和网络失败")
+    let previews = Data("""
+        [
+          {"tag_name":"v0.9.0","draft":false,"assets":[{"name":"Clipic-0.9.0-macos-arm64.zip"}]},
+          {"tag_name":"v0.10.0","draft":false,"prerelease":true,"assets":[{"name":"Clipic-0.10.0-macos-arm64.zip"}]},
+          {"tag_name":"v0.11.0","draft":false,"assets":[]},
+          {"tag_name":"v0.12.0","draft":true,"assets":[{"name":"Clipic-0.12.0-macos-arm64.zip"}]}
+        ]
+        """.utf8)
+    let preview = try! UpdateRelease.availablePreview(in: previews, installed: "0.9.0")
+    precondition(preview?.releaseURL == "https://github.com/10yihang/clipic/releases/tag/v0.10.0")
+    precondition(try! UpdateRelease.availablePreview(in: previews, installed: "0.10.0") == nil)
+    print("通过：合成发布信息的无渠道、配置无效、新版本、无更新、网络失败和 GitHub 预览版")
 }
 
 func check() {

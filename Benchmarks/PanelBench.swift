@@ -537,7 +537,16 @@ private func text(_ value: String, favorite: Bool = false) -> Clip {
         try expect(area.contains(window.frame))
         print("通过：在另一块屏幕打开已有设置窗口")
     }
-    print("通过：设置键盘入口、存储就绪状态、记录偏好、两类清理和窗口复用")
+    window.close()
+    try expect(!window.isVisible && window.level == .normal)
+    let menu = NSMenu()
+    let item = menu.addItem(withTitle: "设置…", action: #selector(Clipic.showSettings), keyEquivalent: "")
+    item.target = owner
+    item.representedObject = pointerScreen
+    menu.performActionForItem(at: 0)
+    try await waitForKey()
+    try expect(window.isVisible && window.level == .floating && window.collectionBehavior.contains(.fullScreenAuxiliary))
+    print("通过：设置键盘、齿轮、菜单动作、窗口前置、两类清理和窗口复用")
 }
 
 @MainActor func startPanelBenchmark() {

@@ -9,7 +9,7 @@ permissions: {}
 
 jobs:
   check-toolchain:
-    runs-on: [self-hosted, macOS, ARM64, macair]
+    runs-on: macos-26
     timeout-minutes: 5
     steps:
       - name: 检查 macOS、Xcode 和 Swift

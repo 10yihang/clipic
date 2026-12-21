@@ -226,8 +226,12 @@ final class HistoryPanel: NSPanel, NSWindowDelegate, NSTableViewDataSource, NSTa
         }
     }
 
+    private var spacePreviews: Bool {
+        firstResponder === table || scroll.isHidden && returnToList || search.stringValue.isEmpty
+    }
+
     private func updateHint() {
-        let title = previewing ? "收起  Esc" : firstResponder === table ? "预览  空格" : "预览"
+        let title = previewing ? "收起  Esc" : spacePreviews ? "预览  空格" : "预览"
         if actions.first?.title != title { actions.first?.title = title }
     }
     @discardableResult override func makeFirstResponder(_ responder: NSResponder?) -> Bool {
@@ -286,6 +290,7 @@ final class HistoryPanel: NSPanel, NSWindowDelegate, NSTableViewDataSource, NSTa
 
     func refresh(reset: Bool = false) {
         updateSearchControls()
+        updateHint()
         searchRequest.cancel()
         searchRequest = Progress(totalUnitCount: 1)
         if app.history.persistent && !search.stringValue.isEmpty && reset {
@@ -682,7 +687,8 @@ final class HistoryPanel: NSPanel, NSWindowDelegate, NSTableViewDataSource, NSTa
         switch key {
         case kVK_Escape: if previewing { look() } else { dismiss() }
         case kVK_Return, kVK_ANSI_KeypadEnter: copyItem()
-        case kVK_Space where firstResponder === table || scroll.isHidden && returnToList: look()
+        case kVK_Space where spacePreviews && event.modifierFlags.intersection([.shift, .control, .option]).isEmpty:
+            if !event.isARepeat { look() }
         case kVK_DownArrow, kVK_UpArrow:
             guard !rows.isEmpty else { return }
             let down = key == kVK_DownArrow

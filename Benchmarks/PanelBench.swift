@@ -106,6 +106,15 @@ private func text(_ value: String, favorite: Bool = false) -> Clip {
     let searchFrame = panel.search.frame
     try expect(openFrame.height == 394)
     try expect(panel.isKeyWindow && panel.search.currentEditor() != nil && panel.table.selectedRow == 0)
+    let space = NSEvent.keyEvent(
+        with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: panel.windowNumber,
+        context: nil, characters: " ", charactersIgnoringModifiers: " ", isARepeat: false, keyCode: UInt16(kVK_Space))!
+    panel.sendEvent(space)
+    try expect(
+        panel.search.stringValue.isEmpty && panel.childWindows?.count == 1
+            && (panel.childWindows?.first as? FloatPanel)?.clip.id == panel.selected?.id)
+    panel.sendEvent(space)
+    try expect(panel.search.stringValue.isEmpty && panel.childWindows?.isEmpty != false)
     panel.sendEvent(
         NSEvent.keyEvent(
             with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: panel.windowNumber,
@@ -148,10 +157,12 @@ private func text(_ value: String, favorite: Bool = false) -> Clip {
     key(125, "\u{f701}")
     try expect(panel.table.selectedRow == 4)
     panel.makeFirstResponder(panel.search)
+    guard let spaceEditor = panel.search.currentEditor() as? NSTextView else { throw Failure.invalid(#line) }
+    spaceEditor.insertText("hello", replacementRange: NSRange(location: 0, length: 0))
     panel.look()
     try expect(panel.childWindows?.first.map { panel.frame.contains($0.frame) } == true)
     key(49, " ")
-    try expect(panel.search.stringValue == " ")
+    try expect(panel.search.stringValue == "hello ")
     if panel.childWindows?.isEmpty == false { panel.look() }
     panel.search.stringValue = ""
     panel.refresh(reset: true)

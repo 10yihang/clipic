@@ -335,6 +335,9 @@ func check() {
     precondition(owner.pins.isEmpty && board.changeCount == version)
     owner.toggle()
     let history = owner.panel!
+    history.search.stringValue = "hello world"
+    history.refresh(reset: true)
+    precondition(history.selected?.type == .string)
     history.look()
     let preview = NSApp.windows.compactMap { $0 as? FloatPanel }.first { $0.isVisible }!
     func closeButton(_ view: NSView) -> NSButton? {
@@ -354,32 +357,23 @@ func check() {
     precondition(!history.isVisible && owner.panel == nil)
     owner.pin(image)
     let pin = owner.pins[0]
-    let button = closeButton(pin.contentView!)!
     let enter = NSEvent.enterExitEvent(
         with: .mouseEntered, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: pin.windowNumber,
         context: nil, eventNumber: 0, trackingNumber: 0, userData: nil)!
     pin.mouseExited(with: enter)
-    precondition(button.isHidden || NSWorkspace.shared.isVoiceOverEnabled)
     pin.mouseEntered(with: enter)
-    precondition(!button.isHidden)
+    precondition(closeButton(pin.contentView!) == nil)
     for _ in 0..<12 {
         pin.sendEvent(
             NSEvent.keyEvent(
                 with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: pin.windowNumber,
                 context: nil, characters: "-", charactersIgnoringModifiers: "-", isARepeat: false, keyCode: 27)!)
     }
-    pin.mouseEntered(with: enter)
-    precondition(button.isHidden && pin.geometry?.scale == 0.05)
+    precondition(pin.geometry?.scale == 0.05)
     pin.changeSize(item)
-    pin.mouseEntered(with: enter)
-    precondition(!button.isHidden)
-    let point = button.convert(NSPoint(x: 12, y: 12), to: nil)
-    pin.sendEvent(
-        NSEvent.mouseEvent(
-            with: .leftMouseDown, location: point, modifierFlags: [], timestamp: 0, windowNumber: pin.windowNumber,
-            context: nil, eventNumber: 1, clickCount: 1, pressure: 1)!)
+    doubleClick(pin, shift: false)
     precondition(owner.pins.isEmpty && !pin.isVisible)
-    print("通过：点击关闭预览、两次 Esc 分层退出、点击关闭独立贴图")
+    print("通过：文字预览关闭按钮、两次 Esc 分层退出、独立图片贴图无遮挡且可双击关闭")
     owner.toggle()
     let editor = owner.panel!.search.currentEditor() as! NSTextView
     editor.insertText("输入测试", replacementRange: NSRange(location: 0, length: 0))

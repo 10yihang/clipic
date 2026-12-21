@@ -221,25 +221,25 @@ final class FloatPanel: NSPanel {
             grip.textColor = .tertiaryLabelColor
             grip.frame.origin = NSPoint(x: size.width / 2 - 8, y: size.height - 22)
             base.addSubview(grip)
+            closeControl.frame = NSRect(x: 4, y: size.height - 27, width: 24, height: 24)
+            closeControl.autoresizingMask = [.maxXMargin, .minYMargin]
+            closeControl.isBordered = false
+            closeControl.image = NSImage(
+                systemSymbolName: "xmark.circle.fill", accessibilityDescription: preview ? "关闭预览" : "关闭贴图")
+            closeControl.imageScaling = .scaleProportionallyUpOrDown
+            closeControl.contentTintColor = .white
+            closeControl.wantsLayer = true
+            closeControl.layer?.backgroundColor = NSColor.black.withAlphaComponent(0.58).cgColor
+            closeControl.layer?.cornerRadius = 12
+            closeControl.toolTip = preview ? "关闭预览 (Esc)" : "关闭贴图"
+            closeControl.target = self
+            closeControl.action = #selector(close)
+            base.addSubview(closeControl)
         } else {
             let view = PinImageView(frame: NSRect(origin: .zero, size: size))
             view.setAccessibilityLabel(clip.title)
             contentView = view
         }
-        closeControl.frame = NSRect(x: 4, y: size.height - 27, width: 24, height: 24)
-        closeControl.autoresizingMask = [.maxXMargin, .minYMargin]
-        closeControl.isBordered = false
-        closeControl.image = NSImage(
-            systemSymbolName: "xmark.circle.fill", accessibilityDescription: preview ? "关闭预览" : "关闭贴图")
-        closeControl.imageScaling = .scaleProportionallyUpOrDown
-        closeControl.contentTintColor = .white
-        closeControl.wantsLayer = true
-        closeControl.layer?.backgroundColor = NSColor.black.withAlphaComponent(0.58).cgColor
-        closeControl.layer?.cornerRadius = 12
-        closeControl.toolTip = preview ? "关闭预览 (Esc)" : "关闭贴图"
-        closeControl.target = self
-        closeControl.action = #selector(close)
-        contentView?.addSubview(closeControl)
         if !preview {
             if geometry == nil {
                 resizeGrip.frame = NSRect(x: size.width - 24, y: 2, width: 22, height: 22)
@@ -283,7 +283,7 @@ final class FloatPanel: NSPanel {
 
     private func showControls(_ visible: Bool) {
         let hidden = !visible && !isPreview && !NSWorkspace.shared.isVoiceOverEnabled
-        closeControl.isHidden = hidden || (geometry != nil && min(frame.width, frame.height) < 44)
+        closeControl.isHidden = hidden
         resizeGrip.isHidden = hidden
     }
 
@@ -652,7 +652,7 @@ final class FloatPanel: NSPanel {
 
     override func sendEvent(_ event: NSEvent) {
         if !isPreview, event.type == .keyDown, handleKey(event) { return }
-        if event.type == .leftMouseDown, !closeControl.isHidden,
+        if event.type == .leftMouseDown, note != nil, !closeControl.isHidden,
             isPreview || (event.locationInWindow.x >= 8 && event.locationInWindow.y < frame.height - 8),
             let view = contentView,
             closeControl.frame.contains(view.convert(event.locationInWindow, from: nil))
@@ -661,7 +661,11 @@ final class FloatPanel: NSPanel {
             return
         }
         if isPreview {
-            super.sendEvent(event)
+            if note == nil, event.type == .leftMouseDown, event.clickCount == 2 {
+                close()
+            } else {
+                super.sendEvent(event)
+            }
             return
         }
         if event.type == .rightMouseDown, let view = contentView {

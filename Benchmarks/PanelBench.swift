@@ -335,11 +335,16 @@ private func text(_ value: String, favorite: Bool = false) -> Clip {
     click(panel.table.convert(CGPoint(x: nextRow.midX, y: nextRow.midY), to: nil))
     guard let secondPreview = panel.childWindows?.first as? FloatPanel else { throw Failure.invalid(#line) }
     try expect(panel.selected?.id == oldImage && secondPreview.clip.id == oldImage && !firstPreview.isVisible)
-    guard
-        let close = secondPreview.contentView?.subviews.compactMap({ $0 as? NSButton })
-            .first(where: { $0.toolTip == "关闭预览 (Esc)" })
-    else { throw Failure.invalid(#line) }
-    close.performClick(nil)
+    try expect(secondPreview.contentView?.subviews.contains(where: { $0 is NSButton }) == false)
+    let imageCenter = CGPoint(x: secondPreview.frame.width / 2, y: secondPreview.frame.height / 2)
+    for count in 1...2 {
+        secondPreview.sendEvent(
+            NSEvent.mouseEvent(
+                with: .leftMouseDown, location: imageCenter, modifierFlags: [], timestamp: 0,
+                windowNumber: secondPreview.windowNumber, context: nil, eventNumber: count, clickCount: count,
+                pressure: 1)!)
+        try expect(secondPreview.isVisible == (count == 1))
+    }
     try expect(panel.isVisible && panel.selected?.id == oldImage && panel.childWindows?.isEmpty != false)
     try expect(board.changeCount == version)
     print("通过：紧凑布局保持位置、单一搜索分组、侧边预览随鼠标选中项更新")

@@ -75,6 +75,7 @@ final class HistoryPanel: NSPanel, NSWindowDelegate, NSTableViewDataSource, NSTa
     private let app: Clipic
     private let scroll = NSScrollView()
     private var outsideClick: Any?
+    private var closing = false
     private var actions = [NSButton]()
     override var canBecomeKey: Bool { true }
     var selected: Clip? { rows.indices.contains(table.selectedRow) ? rows[table.selectedRow] : nil }
@@ -217,6 +218,7 @@ final class HistoryPanel: NSPanel, NSWindowDelegate, NSTableViewDataSource, NSTa
                 x: max(area.minX, min(point.x - frame.width / 2, area.maxX - frame.width)),
                 y: max(area.minY, min(point.y, area.maxY) - frame.height)))
         display(initial, old: nil, reset: true)
+        initialFirstResponder = search
         makeKeyAndOrderFront(nil)
         makeFirstResponder(search)
         outsideClick = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in
@@ -250,7 +252,15 @@ final class HistoryPanel: NSPanel, NSWindowDelegate, NSTableViewDataSource, NSTa
     }
     @objc func dismiss() { close() }
 
+    private func finishSelection(_ entry: Clip) {
+        dismiss()
+        app.use(entry, asPin: false)
+    }
+
     override func close() {
+        guard !closing else { return }
+        closing = true
+        defer { closing = false }
         if let outsideClick {
             NSEvent.removeMonitor(outsideClick)
             self.outsideClick = nil
@@ -260,6 +270,7 @@ final class HistoryPanel: NSPanel, NSWindowDelegate, NSTableViewDataSource, NSTa
         searchRequest.cancel()
         returnToList = false
         stopPreview()
+        orderOut(nil)
         super.close()
     }
 
@@ -557,8 +568,7 @@ final class HistoryPanel: NSPanel, NSWindowDelegate, NSTableViewDataSource, NSTa
     }
     @objc func copyItem() {
         guard let entry = selected else { return }
-        dismiss()
-        app.use(entry, asPin: false)
+        finishSelection(entry)
     }
     @objc func look() {
         if previewing { stopPreview() } else { updatePreview() }
@@ -650,9 +660,7 @@ final class HistoryPanel: NSPanel, NSWindowDelegate, NSTableViewDataSource, NSTa
                 let digit = Int(event.charactersIgnoringModifiers ?? ""), (1...9).contains(digit)
             {
                 guard digit <= rows.count else { return }
-                let entry = rows[digit - 1]
-                dismiss()
-                app.use(entry, asPin: false)
+                finishSelection(rows[digit - 1])
                 return
             }
             switch key {
@@ -679,7 +687,7 @@ final class HistoryPanel: NSPanel, NSWindowDelegate, NSTableViewDataSource, NSTa
             guard !rows.isEmpty else { return }
             let down = key == kVK_DownArrow
             let i =
-                firstResponder === table || previewing
+                table.selectedRow >= 0
                 ? min(rows.count - 1, max(0, table.selectedRow + (down ? 1 : -1))) : (down ? 0 : rows.count - 1)
             if !scroll.isHidden { makeFirstResponder(table) }
             table.selectRowIndexes(IndexSet(integer: i), byExtendingSelection: false)

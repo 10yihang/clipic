@@ -7,6 +7,7 @@ final class Clipic: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private var action = Progress(totalUnitCount: 1)
     private var storageMessage: String?
     private var terminating = false
+    @MainActor private lazy var updateCheck = UpdateCheck()
     private var clearingHistory = false
     private(set) var paused = false
     private var epoch = 0
@@ -94,20 +95,25 @@ final class Clipic: NSObject, NSApplicationDelegate, NSWindowDelegate {
         refreshSettings()
     }
 
-    @objc func showSettings() {
+    @objc func showSettings(_ sender: Any? = nil) {
+        let screen = (sender as? NSMenuItem)?.representedObject as? NSScreen ?? panel?.screen ?? pointerScreen
+        let area = screen.visibleFrame
         panel?.dismiss()
-        if settings == nil {
-            settings = SettingsWindow(owner: self)
-            settings?.center()
+        let window = settings ?? SettingsWindow(owner: self)
+        if settings == nil || !area.contains(window.frame) {
+            let size = window.frame.size
+            window.setFrameTopLeftPoint(
+                NSPoint(x: max(area.minX, area.midX - size.width / 2), y: min(area.maxY, area.midY + size.height / 2)))
         }
+        settings = window
         refreshSettings()
-        settings?.makeKeyAndOrderFront(nil)
+        window.makeKeyAndOrderFront(nil)
     }
 
     private func refreshSettings() {
         settings?.update(available: history.persistent, paused: paused, message: storageMessage)
     }
-    @objc private func clicked() {
+    @MainActor @objc private func clicked() {
         if NSApp.currentEvent?.type != .rightMouseUp {
             toggle()
             return
@@ -137,15 +143,26 @@ final class Clipic: NSObject, NSApplicationDelegate, NSWindowDelegate {
         ] {
             menu.addItem(withTitle: title, action: action, keyEquivalent: "").target = self
         }
-        menu.addItem(withTitle: "设置…", action: #selector(showSettings), keyEquivalent: ",").target = self
+        let settingsItem = menu.addItem(withTitle: "设置…", action: #selector(showSettings), keyEquivalent: ",")
+        settingsItem.target = self
+        settingsItem.representedObject = pointerScreen
         if history.persistent {
             menu.addItem(.separator())
             menu.addItem(withTitle: "清空普通历史…", action: #selector(clearRecent), keyEquivalent: "").target = self
             menu.addItem(withTitle: "清除全部历史…", action: #selector(clearAll), keyEquivalent: "").target = self
         }
         menu.addItem(.separator())
+        let update = menu.addItem(withTitle: "检查更新…", action: #selector(checkForUpdates), keyEquivalent: "")
+        update.target = self
+        if updateCheck.running {
+            update.title = "正在检查更新…"
+            update.action = nil
+        }
         menu.addItem(withTitle: "退出 Clipic", action: #selector(quit), keyEquivalent: "").target = self
         menu.popUp(positioning: nil, at: NSEvent.mouseLocation, in: nil)
+    }
+    @MainActor @objc private func checkForUpdates() {
+        Task { @MainActor in await updateCheck.check() }
     }
     @objc private func quit() { NSApp.terminate(nil) }
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {

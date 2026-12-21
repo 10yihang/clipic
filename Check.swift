@@ -67,7 +67,41 @@ private func checkSurface() {
     print("通过：PNG 直接渲染通道、行跨度、预乘透明度及 TIFF 方向回退")
 }
 
+@MainActor private func checkUpdateOutcomes() async {
+    let url = "https://example.com/updates.json"
+    let offline: (URL, String) async throws -> UpdateRelease? = { _, _ in
+        preconditionFailure("没有有效配置时不应访问网络")
+    }
+    let missing = await UpdateCheck.outcome(feed: nil, installed: "0.1.0", fetch: offline)
+    let invalid = await UpdateCheck.outcome(feed: "http://example.com/updates.json", installed: "0.1.0", fetch: offline)
+    let payload = Data(#"{"version":"0.2.0","releaseURL":"https://example.com/releases"}"#.utf8)
+    let fixture: (URL, String) async throws -> UpdateRelease? = { address, installed in
+        precondition(address.absoluteString == url)
+        return try UpdateRelease.available(in: payload, installed: installed)
+    }
+    let newer = await UpdateCheck.outcome(feed: url, installed: "0.1.0", fetch: fixture)
+    let current = await UpdateCheck.outcome(feed: url, installed: "0.2.0", fetch: fixture)
+    let failed = await UpdateCheck.outcome(feed: url, installed: "0.1.0") { _, _ in
+        throw URLError(.notConnectedToInternet)
+    }
+    precondition(missing == .unconfigured && invalid == .invalidConfiguration && current == .noUpdate && failed == .failed)
+    precondition(newer == .available(version: "0.2.0", page: URL(string: "https://example.com/releases")!))
+    print("通过：合成发布信息的无渠道、配置无效、新版本、无更新和网络失败")
+}
+
 func check() {
+    let iconFile = Bundle.main.url(forResource: "AppIcon", withExtension: "icns")
+    precondition(iconFile.flatMap { NSImage(contentsOf: $0) }?.isValid == true)
+    let feed = Data(#"{"version":"0.10.0","releaseURL":"https://example.com/releases"}"#.utf8)
+    precondition((try! UpdateRelease.available(in: feed, installed: "0.9.0"))?.version == "0.10.0")
+    precondition(try! UpdateRelease.available(in: feed, installed: "0.10.0") == nil)
+    precondition(try! UpdateRelease.available(in: feed, installed: "1.0.0") == nil)
+    let invalidFeed = Data(#"{"version":"0.10.0","releaseURL":"http://example.com/releases"}"#.utf8)
+    if case .success = Result(catching: { try UpdateRelease.available(in: invalidFeed, installed: "0.9.0") }) {
+        preconditionFailure("拒绝非 HTTPS 的发布页")
+    }
+    precondition(UpdateRelease.httpsURL("https://user@example.com/") == nil)
+    print("通过：应用图标及更新版本比较、发行页校验")
     checkSurface()
     checkGeometry()
     let board = NSPasteboard.withUniqueName()
@@ -427,7 +461,10 @@ func check() {
                 precondition(closed.allObjects.isEmpty, "窗口未释放：\(closed.allObjects.map { type(of: $0) })")
                 precondition(owner.pins.isEmpty && !owner.busy && owner.decodingPins == 0)
                 print("通过：5 轮面板预览、贴图、关闭；全部 15 个窗口引用均已释放")
-                exit(0)
+                Task { @MainActor in
+                    await checkUpdateOutcomes()
+                    exit(0)
+                }
             }
         }
     }

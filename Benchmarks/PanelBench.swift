@@ -105,6 +105,15 @@ private func text(_ value: String, favorite: Bool = false) -> Clip {
     let openFrame = panel.frame
     let searchFrame = panel.search.frame
     try expect(openFrame.height == 394)
+    try expect(panel.isKeyWindow && panel.search.currentEditor() != nil && panel.table.selectedRow == 0)
+    panel.sendEvent(
+        NSEvent.keyEvent(
+            with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: panel.windowNumber,
+            context: nil, characters: "\u{f701}", charactersIgnoringModifiers: "\u{f701}", isARepeat: false,
+            keyCode: UInt16(kVK_DownArrow))!)
+    try expect(panel.table.selectedRow == 1)
+    panel.refresh(reset: true)
+    panel.makeFirstResponder(panel.search)
     try checkGlass(panel)
     try await shot("light")
     try await glassComposite(panel, in: dir, name: "glass-history")
@@ -326,6 +335,20 @@ private func text(_ value: String, favorite: Bool = false) -> Clip {
     print("通过：⌘F、清除搜索、全角标点、空格、正文命中、标题防误复制、旧图贴出保留剪贴板")
     print("通过：50 条收藏折叠、隐藏收藏搜索、窄屏布局、四角窗口和预览关闭")
     panel.dismiss()
+    owner.toggle()
+    guard let opened = owner.panel else { throw Failure.invalid(#line) }
+    owner.setPaused(true)
+    try expect(opened.isKeyWindow && opened.search.currentEditor() != nil)
+    let chosen = opened.selected
+    try expect(chosen?.type == .string)
+    opened.sendEvent(
+        NSEvent.keyEvent(
+            with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: opened.windowNumber,
+            context: nil, characters: "\r", charactersIgnoringModifiers: "\r", isARepeat: false,
+            keyCode: UInt16(kVK_Return))!)
+    try expect(!opened.isVisible && !opened.isKeyWindow && owner.panel == nil)
+    try expect(board.string(forType: .string) == chosen?.title)
+    print("通过：唤出即聚焦搜索、首次下键换行、回车复制并释放面板键盘焦点")
     NSApp.setActivationPolicy(.accessory)
     try await checkSettings(
         board,
@@ -489,9 +512,20 @@ private func text(_ value: String, favorite: Bool = false) -> Clip {
             $0.toolTip == "设置 (⌘,)"
         })
     else { throw Failure.invalid(#line) }
+    let otherScreen = NSScreen.screens.first { !$0.frame.intersects(window.frame) }
+    if let otherScreen {
+        let area = otherScreen.visibleFrame
+        history.setFrameOrigin(
+            NSPoint(x: area.midX - history.frame.width / 2, y: area.midY - history.frame.height / 2))
+        try expect(history.screen?.frame == otherScreen.frame)
+    }
     gear.performClick(nil)
     try expect(window.isVisible && owner.panel == nil)
     try await waitForKey()
+    if let area = otherScreen?.visibleFrame {
+        try expect(area.contains(window.frame))
+        print("通过：在另一块屏幕打开已有设置窗口")
+    }
     print("通过：设置键盘入口、存储就绪状态、记录偏好、两类清理和窗口复用")
 }
 

@@ -14,6 +14,12 @@
 - 外部数据先检查保密类型、长度、像素数、方向及非有限值。文件先验证再写回；数据库修改用事务，失败不丢已有记录。不记录正文、图片、路径或可还原内容的日志。暂停与彻底清理覆盖所有异步入口。
 - 无授权不合成粘贴，目标不确定只复制。全局热键不拦截普通输入；未允许辅助功能时仍能复制和贴图。保留不依赖窗口自身的穿透恢复入口。
 
+## 发布与检查更新
+
+`make build` 从 `Tools/AppIcon.swift` 生成 macOS 图标，把 `AppIcon.icns` 放入应用包，再进行本机临时签名。正式分发另做 Developer ID 签名和 Apple 公证。
+
+发布时用 `CLIPIC_UPDATE_FEED_URL=https://example.com/updates.json make release-build` 把实际 HTTPS 更新地址写入独立的 `.build/release/Clipic.app`，不改开发构建或源码里的 `Info.plist`。发布 JSON 示例：`{"version":"0.2.0","releaseURL":"https://example.com/releases/0.2.0"}`。先确认发布页和安装包可用，再更新 JSON。`version` 与应用的 `CFBundleShortVersionString` 使用相同的三段数字格式。菜单栏的「检查更新…」只在用户点击时请求该地址，发现新版后可打开发布页手动安装。未设置地址的开发构建不会继承上一次构建的发布地址，也不会联网。
+
 ## 评审清单
 
 1. 是否存在用户可观察的行为回退、误粘贴、数据丢失或隐私越界？

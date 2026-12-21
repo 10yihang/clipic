@@ -5,11 +5,29 @@ SOURCES := $(wildcard *.swift)
 .PHONY: build run check bench
 build: $(BIN)
 
-$(BIN): $(SOURCES) Info.plist Makefile
+ICON := $(APP)/Contents/Resources/AppIcon.icns
+
+$(ICON): Tools/AppIcon.swift Makefile
+	mkdir -p $(dir $@) .build/AppIcon.iconset
+	xcrun swift Tools/AppIcon.swift .build/AppIcon.iconset
+	iconutil -c icns .build/AppIcon.iconset -o $@
+
+export CLIPIC_UPDATE_FEED_URL
+RELEASE_APP := .build/release/Clipic.app
+.PHONY: release-build
+release-build:
+	@case "$$CLIPIC_UPDATE_FEED_URL" in https://?*) ;; *) printf '请设置 HTTPS 更新地址 CLIPIC_UPDATE_FEED_URL\n' >&2; exit 1;; esac
+	$(MAKE) -B APP="$(RELEASE_APP)" WITH_UPDATE_FEED=1 build
+
+$(BIN): $(SOURCES) Info.plist Makefile $(ICON)
 	mkdir -p $(dir $@)
-	cp Info.plist $(APP)/Contents/
+	cp Info.plist $(APP)/Contents/Info.plist
+ifeq ($(WITH_UPDATE_FEED),1)
+	plutil -insert ClipicUpdateFeedURL -string "$$CLIPIC_UPDATE_FEED_URL" $(APP)/Contents/Info.plist
+endif
 	xcrun swiftc -target $$(uname -m)-apple-macos14 -O $(SOURCES) -o $@
-	codesign --force --sign - $(APP)
+	codesign --force --sign - $(APP) || { rm -f $@; exit 1; }
+	touch $(APP)
 
 check: build
 	codesign --verify --strict $(APP)
